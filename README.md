@@ -43,7 +43,7 @@ Point `from_file()` at an existing `.fstf` file. The interface reads timestep, n
 ```python
 from ffconnect.interface import FastFarmInterface
 
-FFexePath = "path/to/FAST.Farm_x64_OMP_v355.exe"
+FFexePath = "path/to/FAST.Farm_x64_OMP.exe"
 FFsimPath = "path/to/FAST.Farm.fstf"
 
 interface = FastFarmInterface.from_file(
