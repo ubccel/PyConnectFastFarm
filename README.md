@@ -1,10 +1,10 @@
-# PyConnectFastFarm
+# ffconnect
 
 A lightweight Python interface for running **FAST.Farm v3.5.5** wind farm simulations step-by-step from a Python script. It handles MPI process management and measurement I/O so you can focus on writing control logic.
 
-**This package does NOT generate FAST.Farm case files.** It requires an existing, fully configured FAST.Farm simulation directory (`.fstf` file + input files + compiled DLLs). Ready-to-use example cases are provided in `backups/cases/`.
+**This package does NOT generate FAST.Farm case files.** It requires an existing, fully configured FAST.Farm simulation directory (`.fstf` file + input files + compiled DLLs). Ready-to-use example cases are provided in `Backups/Example_Cases/`.
 
-Designed for reinforcement learning policy training and closed-loop wind farm control research. Only compatible with **FAST.Farm v3.5.5** (see [Version Compatibility](#8-fastfarm-version-compatibility)).
+Designed for dynamic wind farm control research. Currently only compatible with **FAST.Farm v3.x** (see [Version Compatibility](#8-fastfarm-version-compatibility)). Please find more technical details in [this report](https://arxiv.org/abs/2607.16386).
 
 ---
 
@@ -51,7 +51,7 @@ interface = FastFarmInterface.from_file(
     fast_farm_executable=FFexePath,
     per_turbine_flags=True,
 )
-interface.init(wind_speed=9.0)
+interface.init()
 
 n_turbines = interface.num_turbines
 max_iter   = interface.max_iter
@@ -103,8 +103,8 @@ Reads `DT_Low`, `TMax`, and `NumTurbines` from the `.fstf` file. DLLs must alrea
 
 | Method | Description |
 |--------|-------------|
-| `init(wind_speed, wind_direction)` | Spawn FAST.Farm via MPI and complete the SC_DLL handshake. Call once before the loop. `wind_speed` overwrites `HWindSpeed` in the InflowWind file if provided. |
-| `set_command(yaw, pitch, torque, ipc, turb_idx)` | Buffer a command for one turbine (0-based index). Pass `None` for any channel left to the DISCON baseline controller. `ipc` is a 3-element array of per-blade pitch offsets (rad). |
+| `init()` | Spawn FAST.Farm via MPI and complete the SC_DLL handshake. Call once before the loop. |
+| `set_command(yaw, pitch, torque, ipc, turb_idx)` | Buffer a command for one turbine (0-based index). Pass `None` for any channel left to the DISCON baseline controller. `ipc` is a 3-element array of per-blade pitch offsets (deg). |
 | `step()` | Send all buffered commands via MPI and advance one timestep. Returns `True` when the simulation is complete. |
 | `get_measure(name, turb_idx=None)` | Retrieve the latest measurement by name. With `turb_idx`, returns a single-turbine scalar array; without it, returns the full `(n_turbines,)` array. Use `.item()` to extract Python scalars. |
 | `avg_powers(window, turb_idx=None)` | Rolling-average power (W) over the last `window` timesteps. |
@@ -197,17 +197,17 @@ This package supports only the **Full variant** (`SC_DLL_Full.dll`, `NumCtrl2SC 
 
 ## 5. Example Cases
 
-Three ready-to-use simulation directories are in `backups/cases/`. Each contains the complete set of input files and pre-built DLLs.
+Three ready-to-use simulation directories are in `Backups/Example_Cases/`. Each contains the complete set of input files and pre-built DLLs.
 
 | Case | Turbines | Platform | `DT_Low` | `NumPlanes` | DISCON |
 |------|----------|----------|----------|-------------|--------|
-| `SteadyWind_ffconnect_full` | 2 | Onshore (fixed) | 0.1 s | 439 | `DISCON_MPI_IPC_Full_WT{1,2}.dll` |
-| `SteadyWind_FOWF_ffconnect_full` | 3 | OC4 semi-sub | 0.1 s | 1448 | `DISCON_OC3Hywind_MPI_IPC_Full_WT{1,2,3}.dll` |
+| `SteadyWind_ffconnect_full` | 2 | Onshore (fixed) | 3.0 s | 87 | `DISCON_MPI_IPC_Full_WT{1,2}.dll` |
+| `SteadyWind_FOWF_ffconnect_full` | 3 | OC4 semi-sub | 3.0 s | 89 | `DISCON_OC3Hywind_MPI_IPC_Full_WT{1,2,3}.dll` |
 | `SteadyWind_FOWF_ffconnect_turbRepo` | 2 | OC4 semi-sub (slack mooring) | 3.0 s | 87 | `DISCON_OC3Hywind_MPI_IPC_Full_WT{1,2}.dll` |
 
 All cases use `SC_DLL_Full.dll` and `per_turbine_flags=True`.
 
-The `turbRepo` case uses extended mooring lines (970 m vs 835 m standard) to allow large horizontal platform drift for wake-avoidance repositioning research. Its coarse `DT_Low = 3.0 s` is adequate for platform-level control but too sparse for blade-load feedback.
+The `turbRepo` case uses extended mooring lines (970 m vs 835 m standard) to allow large horizontal platform drift for wake-avoidance repositioning research. The `DT_Low = 3.0 s` shared by all three cases is adequate for platform-level control but too sparse for blade-load feedback.
 
 **Per-turbine DLL isolation (Windows — critical)**: each turbine must reference its own DISCON DLL copy. `LoadLibrary` returns the same handle for the same file path, causing Fortran `SAVE` variables to be shared across OpenMP threads and corrupting controller state (symptoms: torque drops to zero, pitch locks at 0°, rotor overspeeds).
 
@@ -218,7 +218,7 @@ FAST.Farm.fstf
   └── T3.fst  →  ServoDyn_T3.dat  →  DISCON_Full_WT3.dll
 ```
 
-Fortran source for all DLLs is in `backups/supercontrollers/Full/`. Compiled with CMake + Intel Fortran (`ifx`) + MS-MPI.
+Fortran source for all DLLs is in `Backups/supercontrollers/Full/`. Compiled with CMake + Intel Fortran (`ifx`) + MS-MPI.
 
 ---
 
@@ -262,7 +262,7 @@ FAST.Farm_x64_OMP_v355.exe Case.fstf
 
 ### `from_file()` DLL checklist
 1. **`UseSC = True`** in the `.fstf` file — without it FAST.Farm never loads the SC_DLL and Python hangs.
-2. **SC-aware DISCON** — the stock NREL DISCON has no `from_SC`/`to_SC` interface; use the variants from `backups/supercontrollers/Full/`.
+2. **SC-aware DISCON** — the stock NREL DISCON has no `from_SC`/`to_SC` interface; use the variants from `Backups/supercontrollers/Full/`.
 3. **Per-turbine DLL copies** — each turbine must reference a separate file path (see Section 5).
 
 ### `SmllRotTrans` warning
@@ -280,7 +280,7 @@ Common in floating cases with large platform motion. The simulation continues wi
 
 ## 8. FAST.Farm Version Compatibility
 
-This package is **only compatible with FAST.Farm v3.5.5**. It does not work with v4.x.
+This package is **compatible with FAST.Farm v3.x** (v3.5.5 tested). It does not work with v4.x.
 
 FAST.Farm v4.1.0 removed the SuperController module entirely — the `UseSC` flag and `SC_FileName` parameter no longer exist. v4.x replaced the SC with distributed ROSCO controllers communicating via ZeroMQ (asynchronous), incompatible with step-locked RL training.
 
