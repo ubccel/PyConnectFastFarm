@@ -25,10 +25,10 @@ Designed for dynamic wind farm control research. Currently only compatible with 
 
 ```bash
 pip install -e .                      # install package (editable)
-conda install intel-fortran-rt        # required Fortran runtime for SC_DLL and DISCON DLLs
+conda install intel-fortran-rt intel-openmp        # Fortran runtime (libifcoremd.dll, libmmd.dll) + OpenMP runtime (libiomp5md.dll) required by FAST.Farm and the SC_DLL/DISCON DLLs
 ```
 
-**MS-MPI** (Windows): Install both the runtime and SDK from the Microsoft download page. All simulation scripts must be launched via MPI — bare `python` will hang:
+**MS-MPI** (Windows): Install both the runtime and SDK from https://www.microsoft.com/en-us/download/details.aspx?id=100593. All simulation scripts must be launched via MPI — bare `python` will hang:
 
 ```bash
 mpiexec -n 1 python yourscript.py
@@ -43,7 +43,7 @@ Point `from_file()` at an existing `.fstf` file. The interface reads timestep, n
 ```python
 from ffconnect.interface import FastFarmInterface
 
-FFexePath = "path/to/FAST.Farm_x64_OMP.exe"
+FFexePath = "path/to/FAST.Farm_x64_OMP_v355.exe"
 FFsimPath = "path/to/FAST.Farm.fstf"
 
 interface = FastFarmInterface.from_file(
@@ -257,7 +257,7 @@ Run the executable standalone to diagnose:
 ```bash
 FAST.Farm_x64_OMP_v355.exe Case.fstf
 ```
-- Exit code `0xC0000135` → missing DLL. Run `conda install intel-fortran-rt`.
+- Exit code `0xC0000135` → missing DLL. Run `conda install intel-fortran-rt intel-openmp` (`intel-fortran-rt` provides `libifcoremd.dll`/`libmmd.dll`; `intel-openmp` provides `libiomp5md.dll` needed by the OpenMP build).
 - Prints "This is not a spawned process" → binary is fine; ensure you launched with `mpiexec -n 1`.
 
 ### `from_file()` DLL checklist
